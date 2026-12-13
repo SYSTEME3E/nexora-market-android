@@ -25,15 +25,13 @@ for spec in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432;
   convert -size ${fg}x${fg} xc:none \( "$MASK" -resize ${inner}x${inner} \) -gravity center -composite "$D/ic_launcher_foreground.png"
 done
 
-# Fond de fenêtre (visible derrière les barres système) : blanc, avec une bande de la couleur du haut de l'accueil
-# sous la barre d'état. Plus de bleu : style simple, comme Alibaba. (Bleu seulement pendant le lancement, géré par MainActivity.)
+# Fond de fenêtre (visible derrière les barres système) : blanc uni, sans bande de couleur. Style simple, comme Alibaba. (Bleu seulement pendant le lancement, géré par MainActivity.)
 STYLES="$RES/values/styles.xml"
 mkdir -p "$RES/drawable"
 cat > "$RES/drawable/nx_window_bg.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape android:shape="rectangle"><solid android:color="#FFFFFF" /></shape></item>
-    <item android:gravity="top" android:height="80dp"><shape android:shape="rectangle"><solid android:color="#C4D4FF" /></shape></item>
 </layer-list>
 XML
 sed -i "/<style name=\"AppTheme.NoActionBarLaunch\"/a\\        <item name=\"windowSplashScreenBackground\">#074CE7</item>" "$STYLES"
