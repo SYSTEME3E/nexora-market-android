@@ -1,0 +1,23 @@
+{
+  "appId": "com.nexora.market",
+  "appName": "Nexora Market",
+  "webDir": "www",
+  "server": {
+    "url": "https://market.appnexoraa.com/",
+    "cleartext": false,
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "market.appnexoraa.com",
+      "appnexoraa.com",
+      "*.appnexoraa.com",
+      "ikeepay.com",
+      "*.ikeepay.com",
+      "pay.wave.com"
+    ]
+  },
+  "android": {
+    "appendUserAgent": "NexoraMarketApp",
+    "allowMixedContent": false,
+    "backgroundColor": "#FFFFFF"
+  }
+}
