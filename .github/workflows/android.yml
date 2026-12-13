@@ -101,16 +101,24 @@ jobs:
         run: |
           # 3 tentatives : si le réseau/le dépôt répond mal (429, timeout), on réessaie
           for i in 1 2 3; do
-            if ./gradlew assembleRelease --no-daemon --stacktrace \
+            if ./gradlew assembleRelease --no-daemon --stacktrace --console=plain \
                  -Dorg.gradle.internal.http.connectionTimeout=60000 \
                  -Dorg.gradle.internal.http.socketTimeout=60000 \
                  -Dorg.gradle.internal.repository.max.retries=6 \
-                 -Dorg.gradle.internal.repository.initial.backoff=2000; then
+                 -Dorg.gradle.internal.repository.initial.backoff=2000 > "$RUNNER_TEMP/build-$i.log" 2>&1; then
+              tail -n 5 "$RUNNER_TEMP/build-$i.log"
               exit 0
             fi
             echo "::warning::Compilation échouée (tentative $i/3), nouvelle tentative dans $((i * 20))s..."
             sleep $((i * 20))
           done
+          # Échec : affiche les vraies erreurs en rouge (visibles sur la page du run, sans ouvrir les logs)
+          LOG="$RUNNER_TEMP/build-3.log"
+          echo "::group::Erreurs de compilation (dernière tentative)"
+          grep -nE "error:|^e: |AAPT|What went wrong|Execution failed|Could not|cannot find symbol" "$LOG" | head -40 || true
+          echo "::endgroup::"
+          { grep -E "error:|^e: |AAPT" "$LOG" | head -6; grep -A4 "What went wrong" "$LOG" | head -6; } \
+            | sed 's/%/%25/g' | cut -c1-300 | while IFS= read -r l; do echo "::error::$l"; done
           echo "::error::La compilation a échoué après 3 tentatives."
           exit 1
 
