@@ -37,7 +37,7 @@ add = ('\n        <item name="windowSplashScreenBackground">#074CE7</item>'
        '\n        <item name="windowSplashScreenAnimatedIcon">%s</item>\n    ') % icon
 s = s[:m.start(2)] + body.rstrip() + add + s[m.end(2):]
 open(styles, "w", encoding="utf-8").write(s)
-print("Splash natif : fond blanc + logo", icon)
+print("Splash natif : fond bleu + logo", icon)
 PY
 
 # 3b) Splash "classique" : supprime l'image drawable/splash.png (petit logo flou) et la remplace par un fond blanc pur.
