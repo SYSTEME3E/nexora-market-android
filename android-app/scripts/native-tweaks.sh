@@ -14,17 +14,15 @@ grep -q "versionCode $CODE" "$GRADLE" || { echo "ERREUR : versionCode non modifi
 grep -q "versionName \"$NAME\"" "$GRADLE" || { echo "ERREUR : versionName non modifie dans $GRADLE"; exit 1; }
 echo "Version : $NAME (code $CODE)"
 
-# 3) Splash natif : fond blanc, sans logo (le logo Nexora Market est affiche par le site au lancement)
+# 3) Splash natif : logo Nexora Market sur fond bleu (puis le site affiche le meme ecran)
 RES0="$AND/app/src/main/res"
 mkdir -p "$RES0/drawable-nodpi" "$RES0/drawable"
-cat > "$RES0/drawable/splash_logo.xml" <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#00000000" />
-    <size android:width="1dp" android:height="1dp" />
-</shape>
-XML
-SPLASH_ICON="@drawable/splash_logo"
+if [ -f "$APPDIR/assets/splash-logo.png" ]; then
+  cp "$APPDIR/assets/splash-logo.png" "$RES0/drawable-nodpi/splash_logo.png"
+  SPLASH_ICON="@drawable/splash_logo"
+else
+  echo "ERREUR : assets/splash-logo.png introuvable"; exit 1
+fi
 python3 - "$AND" "$SPLASH_ICON" <<'PY'
 import os, re, sys
 res = os.path.join(sys.argv[1], "app", "src", "main", "res")
@@ -35,7 +33,7 @@ m = re.search(r'(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)(.*?)(</style
 if not m:
     print("ERREUR : theme AppTheme.NoActionBarLaunch introuvable dans styles.xml"); print(s); sys.exit(1)
 body = re.sub(r'\s*<item name="windowSplashScreen[A-Za-z]*">[^<]*</item>', '', m.group(2))
-add = ('\n        <item name="windowSplashScreenBackground">#FFFFFF</item>'
+add = ('\n        <item name="windowSplashScreenBackground">#074CE7</item>'
        '\n        <item name="windowSplashScreenAnimatedIcon">%s</item>\n    ') % icon
 s = s[:m.start(2)] + body.rstrip() + add + s[m.end(2):]
 open(styles, "w", encoding="utf-8").write(s)
@@ -49,11 +47,11 @@ mkdir -p "$RES0/drawable"
 cat > "$RES0/drawable/splash.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#FFFFFF" />
+    <solid android:color="#074CE7" />
 </shape>
 XML
 if find "$RES0" -type f -name "splash.png" | grep -q .; then echo "ERREUR : splash.png encore present"; exit 1; fi
-echo "Splash classique : fond blanc pur, sans image"
+echo "Splash classique : fond bleu uni, sans image"
 
 # 4) Plus d'ecran de demarrage natif (rt49) : le site affiche lui-meme l'ecran qui tourne.
 #    MainActivity reste minimale (affichage bord a bord uniquement).
