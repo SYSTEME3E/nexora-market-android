@@ -63,12 +63,19 @@ if [ -n "$MAIN" ]; then
   cat > "$MAIN" <<'JAVA'
 package __PKG__;
 
+import android.content.ContentValues;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -76,11 +83,17 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends BridgeActivity {
     private static final int BLUE = 0xFF074CE7;
@@ -95,18 +108,79 @@ public class MainActivity extends BridgeActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FrameLayout overlay;
     private long startedAt;
+    private int dlTries = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         showOverlay();
+        handler.postDelayed(this::installDownloads, 300);
     }
 
     @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    // Telechargements (ex. recu PDF) : le WebView ne sait pas les gerer seul.
+    private void installDownloads() {
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) {
+            if (++dlTries < 40) handler.postDelayed(this::installDownloads, 250);
+            return;
+        }
+        wv.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
+            handleDownload(url, contentDisposition, mimeType));
+    }
+
+    private void handleDownload(String url, String cd, String mime) {
+        try {
+            if (url == null) return;
+            if (!url.startsWith("data:")) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                return;
+            }
+            int comma = url.indexOf(',');
+            if (comma < 0) return;
+            String head = url.substring(5, comma);
+            if (!head.contains(";base64")) return;
+            byte[] data = Base64.decode(url.substring(comma + 1), Base64.DEFAULT);
+            String type = (mime != null && !mime.isEmpty()) ? mime : "application/pdf";
+            String name = "recu-nexora.pdf";
+            if (cd != null) {
+                Matcher m = Pattern.compile("filename\\*?=(?:UTF-8'')?\"?([^\";]+)\"?").matcher(cd);
+                if (m.find()) name = m.group(1).trim();
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, type);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) throw new Exception("insert");
+                OutputStream os = getContentResolver().openOutputStream(uri);
+                os.write(data);
+                os.close();
+                Toast.makeText(this, "Re\u00e7u enregistr\u00e9 dans T\u00e9l\u00e9chargements", Toast.LENGTH_LONG).show();
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(uri, type);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) { }
+            } else {
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                File f = new File(dir, name);
+                FileOutputStream os = new FileOutputStream(f);
+                os.write(data);
+                os.close();
+                Toast.makeText(this, "Re\u00e7u enregistr\u00e9 : " + f.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Impossible d'enregistrer le fichier", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void setBarIcons(boolean dark) {
