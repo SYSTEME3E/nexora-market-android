@@ -34,16 +34,19 @@ for f in $(find "$RES" -name "splash.png"); do
   convert -size ${size} xc:"$BG" \( "$ICON" -resize ${m}x${m} \) -gravity center -composite "$f"
 done
 
-# Fond blanc partout au lancement (évite l'écran noir avant l'affichage de la page)
+# Fond de fenêtre : bande bleue Nexora Market en haut (sous la barre d'état), blanc ailleurs.
+# Évite la bande blanche en haut de l'accueil et tout écran blanc au lancement.
 STYLES="$RES/values/styles.xml"
-sed -i "/<style name=\"AppTheme.NoActionBarLaunch\"/a\\        <item name=\"windowSplashScreenBackground\">$BG</item>" "$STYLES"
-sed -i "/<style name=\"AppTheme.NoActionBar\" /a\\        <item name=\"android:windowBackground\">@color/nx_bg</item>" "$STYLES"
-cat > "$RES/values/nx_colors.xml" <<XML
+mkdir -p "$RES/drawable"
+cat > "$RES/drawable/nx_window_bg.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="nx_bg">#FFFFFF</color>
-</resources>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><solid android:color="#FFFFFF" /></shape></item>
+    <item android:gravity="top" android:height="160dp"><shape android:shape="rectangle"><solid android:color="#074CE7" /></shape></item>
+</layer-list>
 XML
-grep -q windowSplashScreenBackground "$STYLES" && grep -q nx_bg "$STYLES" || { echo "::error::styles.xml non modifié"; exit 1; }
+sed -i "/<style name=\"AppTheme.NoActionBarLaunch\"/a\\        <item name=\"windowSplashScreenBackground\">#074CE7</item>" "$STYLES"
+sed -i "/<style name=\"AppTheme.NoActionBar\" /a\\        <item name=\"android:windowBackground\">@drawable/nx_window_bg</item>" "$STYLES"
+grep -q windowSplashScreenBackground "$STYLES" && grep -q nx_window_bg "$STYLES" || { echo "::error::styles.xml non modifié"; exit 1; }
 
 echo "Icônes et écran de démarrage générés."
