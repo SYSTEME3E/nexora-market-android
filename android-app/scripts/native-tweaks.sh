@@ -53,28 +53,128 @@ XML
 if find "$RES0" -type f -name "splash.png" | grep -q .; then echo "ERREUR : splash.png encore present"; exit 1; fi
 echo "Splash classique : fond bleu uni, sans image"
 
-# 4) Plus d'ecran de demarrage natif (rt49) : le site affiche lui-meme l'ecran qui tourne.
-#    MainActivity reste minimale (affichage bord a bord uniquement).
+# 4) Ecran de lancement natif : meme visuel que le splash (logo + spinner sur fond bleu).
+#    Il reste affiche tant que l'accueil du site n'est pas pret, puis disparait en fondu :
+#    plus de page blanche, de page "Verification de la connexion" ni de spinner intermediaire.
+#    Barres systeme : bleues pendant le lancement, puis claires (fond clair + icones sombres).
 MAIN=$(find "$AND/app/src/main/java" -name MainActivity.java 2>/dev/null | head -1)
 if [ -n "$MAIN" ]; then
   PKG=$(grep -m1 -E "^package " "$MAIN" | sed -E "s/^package ([^;]+);.*/\1/")
   cat > "$MAIN" <<'JAVA'
 package __PKG__;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.ProgressBar;
 import androidx.activity.EdgeToEdge;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final int BLUE = 0xFF074CE7;
+    private static final long POLL_MS = 150;
+    private static final long MAX_WAIT_MS = 15000;
+    // Accueil pret = ses titres sont affiches (ou la page d'erreur hors-ligne).
+    private static final String READY_JS =
+        "(function(){try{var t=document.body?document.body.innerText:'';"
+        + "return t.indexOf('Offres du moment')>-1||t.indexOf('Recommand\u00e9s pour vous')>-1"
+        + "||t.indexOf('Impossible de charger')>-1;}catch(e){return false;}})()";
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private FrameLayout overlay;
+    private long startedAt;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        showOverlay();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    private void setBarIcons(boolean dark) {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setAppearanceLightStatusBars(dark);
+        c.setAppearanceLightNavigationBars(dark);
+    }
+
+    private void showOverlay() {
+        getWindow().setBackgroundDrawable(new ColorDrawable(BLUE));
+        setBarIcons(false);
+        float d = getResources().getDisplayMetrics().density;
+
+        overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(BLUE);
+        overlay.setClickable(true);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.splash_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int size = (int) (288 * d);
+        overlay.addView(logo, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));
+        int ps = (int) (32 * d);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER);
+        lp.topMargin = (int) (200 * d);
+        overlay.addView(spinner, lp);
+
+        addContentView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        startedAt = System.currentTimeMillis();
+        handler.postDelayed(this::checkReady, POLL_MS);
+    }
+
+    private void checkReady() {
+        if (overlay == null) return;
+        if (System.currentTimeMillis() - startedAt > MAX_WAIT_MS) {
+            hideOverlay();
+            return;
+        }
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) {
+            handler.postDelayed(this::checkReady, POLL_MS);
+            return;
+        }
+        wv.evaluateJavascript(READY_JS, v -> {
+            if ("true".equals(v)) hideOverlay();
+            else handler.postDelayed(this::checkReady, POLL_MS);
+        });
+    }
+
+    private void hideOverlay() {
+        if (overlay == null) return;
+        final View o = overlay;
+        overlay = null;
+        getWindow().setBackgroundDrawable(ContextCompat.getDrawable(this, R.drawable.nx_window_bg));
+        setBarIcons(true);
+        o.animate().alpha(0f).setDuration(180).withEndAction(() -> {
+            ViewGroup parent = (ViewGroup) o.getParent();
+            if (parent != null) parent.removeView(o);
+        }).start();
     }
 }
 JAVA
   sed -i "s/__PKG__/$PKG/" "$MAIN"
-  echo "MainActivity : minimale, sans ecran natif ($PKG)"
+  echo "MainActivity : ecran de lancement natif ($PKG)"
 else
   echo "Avertissement : MainActivity.java introuvable"
 fi
