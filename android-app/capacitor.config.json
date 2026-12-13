@@ -18,6 +18,11 @@
   "android": {
     "appendUserAgent": "NexoraMarketApp",
     "allowMixedContent": false,
-    "backgroundColor": "#074CE7"
+    "backgroundColor": "#FFFFFF"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT"
+    }
   }
 }
