@@ -53,6 +53,11 @@ XML
 if find "$RES0" -type f -name "splash.png" | grep -q .; then echo "ERREUR : splash.png encore present"; exit 1; fi
 echo "Splash classique : fond bleu uni, sans image"
 
+# 3c) Mise a jour integree : autorise l'appli a proposer l'installation de son nouvel APK.
+MANIFEST="$AND/app/src/main/AndroidManifest.xml"
+grep -q REQUEST_INSTALL_PACKAGES "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' "$MANIFEST"
+grep -q REQUEST_INSTALL_PACKAGES "$MANIFEST" || { echo "ERREUR : permission d'installation non ajoutee"; exit 1; }
+
 # 4) Ecran de lancement natif : meme visuel que le splash (logo + spinner sur fond bleu).
 #    Il reste affiche tant que l'accueil du site n'est pas pret, puis disparait en fondu :
 #    plus de page blanche, de page "Verification de la connexion" ni de spinner intermediaire.
