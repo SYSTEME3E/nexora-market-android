@@ -98,7 +98,7 @@ import java.util.regex.Pattern;
 public class MainActivity extends BridgeActivity {
     private static final int BLUE = 0xFF074CE7;
     private static final long POLL_MS = 150;
-    private static final long MAX_WAIT_MS = 15000;
+    private static final long MAX_WAIT_MS = 10000;
     // Accueil pret = ses titres sont affiches (ou la page d'erreur hors-ligne).
     private static final String READY_JS =
         "(function(){try{var t=document.body?document.body.innerText:'';"
