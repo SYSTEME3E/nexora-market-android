@@ -144,7 +144,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" NexoraMarket.apk \
+          # version.json : lu par l'appli pour detecter la mise a jour
+          printf '{"versionCode":%s,"versionName":"1.0.%s","size":%s,"apkUrl":"https://github.com/%s/releases/download/v1.0.%s/NexoraMarket.apk"}\n' \
+            "${{ github.run_number }}" "${{ github.run_number }}" "$(stat -c %s NexoraMarket.apk)" "${{ github.repository }}" "${{ github.run_number }}" > version.json
+          gh release create "v1.0.${{ github.run_number }}" NexoraMarket.apk version.json \
             --title "Nexora Market 1.0.${{ github.run_number }}" \
             --notes "Application Android Nexora Market (build ${{ github.run_number }})." \
             --latest
