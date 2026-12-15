@@ -82,6 +82,28 @@ jobs:
           npm install
           npx cap add android
 
+      # Notifications push (Firebase, projet nexora-8fb3b) : le fichier google-services.json de
+      # l'application com.nexora.market est fourni par le secret GOOGLE_SERVICES_JSON_BASE64
+      # (ou, à défaut, par android-app/google-services.json dans le dépôt).
+      - name: Fichier Firebase (notifications push)
+        env:
+          GS_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          DEST=android-app/android/app/google-services.json
+          if [ -n "$GS_B64" ]; then
+            echo "$GS_B64" | base64 -d > "$DEST"
+          elif [ -f android-app/google-services.json ]; then
+            cp android-app/google-services.json "$DEST"
+          else
+            echo "::error::google-services.json manquant : ajoutez le secret GOOGLE_SERVICES_JSON_BASE64 (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if ! grep -q '"package_name": *"com.nexora.market"' "$DEST"; then
+            echo "::error::Ce google-services.json n'est pas celui de com.nexora.market (créez l'application Android com.nexora.market dans Firebase)."
+            exit 1
+          fi
+          echo "google-services.json : OK (com.nexora.market)"
+
       - name: Installer ImageMagick (pour les icônes)
         run: |
           sudo apt-get update -qq
