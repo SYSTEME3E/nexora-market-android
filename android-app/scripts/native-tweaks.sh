@@ -68,6 +68,14 @@ grep -q "android.hardware.camera" "$MANIFEST" || sed -i 's#</manifest>#    <uses
 grep -q "android.hardware.camera" "$MANIFEST" || { echo "ERREUR : uses-feature camera non ajoutee"; exit 1; }
 echo "Permissions appels : micro, camera, notifications"
 
+# 3e) Notifications push : le plugin Capacitor et le fichier Firebase doivent etre presents.
+grep -q "capacitor-push-notifications" "$AND/capacitor.settings.gradle" \
+  || { echo "ERREUR : plugin push-notifications absent du projet Android (package.json, puis npm install et cap sync)"; exit 1; }
+[ -s "$AND/app/google-services.json" ] || { echo "ERREUR : android/app/google-services.json manquant"; exit 1; }
+grep -q "com.google.gms.google-services" "$AND/app/build.gradle" "$AND/build.gradle" \
+  || { echo "ERREUR : plugin Gradle google-services non branche par Capacitor"; exit 1; }
+echo "Notifications push : plugin et fichier Firebase presents"
+
 # 4) Ecran de lancement natif : meme visuel que le splash (logo + spinner sur fond bleu).
 #    Il reste affiche tant que l'accueil du site n'est pas pret, puis disparait en fondu :
 #    plus de page blanche, de page "Verification de la connexion" ni de spinner intermediaire.
