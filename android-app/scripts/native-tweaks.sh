@@ -58,6 +58,16 @@ MANIFEST="$AND/app/src/main/AndroidManifest.xml"
 grep -q REQUEST_INSTALL_PACKAGES "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' "$MANIFEST"
 grep -q REQUEST_INSTALL_PACKAGES "$MANIFEST" || { echo "ERREUR : permission d'installation non ajoutee"; exit 1; }
 
+# 3d) Appels vocaux et video (WebRTC) : micro, camera et notifications.
+#     Sans ces lignes, Android refuse le micro ("Aucune autorisation demandee").
+for P in RECORD_AUDIO CAMERA MODIFY_AUDIO_SETTINGS POST_NOTIFICATIONS; do
+  grep -q "android.permission.$P\"" "$MANIFEST" || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$P\" />\n</manifest>#" "$MANIFEST"
+  grep -q "android.permission.$P\"" "$MANIFEST" || { echo "ERREUR : permission $P non ajoutee"; exit 1; }
+done
+grep -q "android.hardware.camera" "$MANIFEST" || sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' "$MANIFEST"
+grep -q "android.hardware.camera" "$MANIFEST" || { echo "ERREUR : uses-feature camera non ajoutee"; exit 1; }
+echo "Permissions appels : micro, camera, notifications"
+
 # 4) Ecran de lancement natif : meme visuel que le splash (logo + spinner sur fond bleu).
 #    Il reste affiche tant que l'accueil du site n'est pas pret, puis disparait en fondu :
 #    plus de page blanche, de page "Verification de la connexion" ni de spinner intermediaire.
