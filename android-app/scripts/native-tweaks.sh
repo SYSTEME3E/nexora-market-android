@@ -108,6 +108,7 @@ import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -139,6 +140,27 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         showOverlay();
         handler.postDelayed(this::installDownloads, 300);
+        // Touche retour du telephone : declaree ici, elle passe avant celle de Capacitor.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                retourTelephone();
+            }
+        });
+    }
+
+    // Retour : page precedente ; sans historique, accueil du Market ; a l'accueil, on quitte l'application.
+    private void retourTelephone() {
+        if (overlay != null) return; // ecran de lancement : on ignore
+        final WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv == null) { finish(); return; }
+        if (wv.canGoBack()) { wv.goBack(); return; }
+        wv.evaluateJavascript(
+            "(function(){try{return (location.pathname==='/'||location.pathname==='')&&!location.search;}catch(e){return true;}})()",
+            v -> {
+                if ("true".equals(v)) finish();
+                else wv.evaluateJavascript("location.replace('/')", null);
+            });
     }
 
     @Override
@@ -271,6 +293,7 @@ public class MainActivity extends BridgeActivity {
 }
 JAVA
   sed -i "s/__PKG__/$PKG/" "$MAIN"
+  grep -q "retourTelephone" "$MAIN" || { echo "ERREUR : gestion du retour absente de MainActivity"; exit 1; }
   echo "MainActivity : ecran de lancement natif ($PKG)"
 else
   echo "Avertissement : MainActivity.java introuvable"
